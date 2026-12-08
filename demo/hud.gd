@@ -8,6 +8,10 @@ var config_label: Label
 var server_label: Label
 var steps_label: Label
 var fps_label: Label
+var gpu_label: Label
+var drops_label: Label
+var event_label: Label
+var _announce_tween: Tween
 
 var _root: Control
 var _start_overlay: Control
@@ -20,12 +24,16 @@ func _ready() -> void:
 	var player := get_tree().get_first_node_in_group("player")
 	if player != null and player.has_signal("fired"):
 		player.fired.connect(_on_fired)
+	if player != null and player.has_signal("hit_confirmed"):
+		player.hit_confirmed.connect(_on_hit_confirmed)
 	_update_status()
 
 
 func _process(_delta: float) -> void:
 	if fps_label != null:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+	if drops_label != null:
+		drops_label.text = "%d objetos" % get_tree().get_nodes_in_group("jolt_drops").size()
 	if not _capture_mode:
 		var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 		_start_overlay.visible = not captured
@@ -48,6 +56,7 @@ func _build() -> void:
 	_build_status_panel()
 	_build_fps_panel()
 	_build_instructions()
+	_build_event_banner()
 	_build_crosshair()
 	_build_start_overlay()
 
@@ -106,7 +115,7 @@ func _build_status_panel() -> void:
 
 	content.add_child(HSeparator.new())
 	var hint := Label.new()
-	hint.text = "Pilhas, rampa e projéteis rodando no servidor Jolt."
+	hint.text = "Pilhas, caixas, barris e bolas rodando no servidor Jolt."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", Color(0.55, 0.63, 0.72))
@@ -123,7 +132,7 @@ func _build_fps_panel() -> void:
 	panel.offset_left = -206.0
 	panel.offset_right = -22.0
 	panel.offset_top = 22.0
-	panel.offset_bottom = 116.0
+	panel.offset_bottom = 182.0
 
 	var content := VBoxContainer.new()
 	panel.add_child(content)
@@ -133,6 +142,24 @@ func _build_fps_panel() -> void:
 	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	fps_label.add_theme_font_size_override("font_size", 30)
 	content.add_child(fps_label)
+
+	gpu_label = Label.new()
+	var adapter := RenderingServer.get_video_adapter_name()
+	if adapter.is_empty():
+		adapter = "GPU indisponível"
+	gpu_label.text = "%s · %s" % [adapter, RenderingServer.get_video_adapter_api_version()]
+	gpu_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	gpu_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gpu_label.add_theme_font_size_override("font_size", 11)
+	gpu_label.add_theme_color_override("font_color", Color(0.5, 0.78, 0.85))
+	content.add_child(gpu_label)
+
+	drops_label = Label.new()
+	drops_label.text = "0 objetos"
+	drops_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	drops_label.add_theme_font_size_override("font_size", 12)
+	drops_label.add_theme_color_override("font_color", Color(0.62, 0.7, 0.8))
+	content.add_child(drops_label)
 
 	var physics := Label.new()
 	physics.text = "Jolt Physics · 60 Hz"
@@ -161,12 +188,50 @@ func _build_instructions() -> void:
 	wrap.add_child(panel)
 
 	var label := Label.new()
-	label.text = "WASD mover · Mouse olhar · Clique atirar · Shift correr · Espaço pular · R resetar · Esc liberar mouse"
+	label.text = "WASD mover · Mouse olhar · Clique atirar · Shift correr · Espaço pular · T soltar objetos · R resetar · Esc liberar mouse"
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", 14)
 	label.add_theme_color_override("font_color", Color(0.8, 0.86, 0.92))
 	panel.add_child(label)
+
+
+func _build_event_banner() -> void:
+	var wrap := CenterContainer.new()
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(wrap)
+	wrap.anchor_left = 0.0
+	wrap.anchor_right = 1.0
+	wrap.anchor_top = 0.0
+	wrap.anchor_bottom = 0.0
+	wrap.offset_left = 0.0
+	wrap.offset_right = 0.0
+	wrap.offset_top = 92.0
+	wrap.offset_bottom = 150.0
+
+	event_label = Label.new()
+	event_label.visible = false
+	event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	event_label.add_theme_font_size_override("font_size", 26)
+	event_label.add_theme_color_override("font_color", Color(1.0, 0.58, 0.16))
+	event_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	event_label.add_theme_constant_override("outline_size", 5)
+	wrap.add_child(event_label)
+
+
+func announce(text: String, duration := 2.6) -> void:
+	if event_label == null:
+		return
+	if _announce_tween != null:
+		_announce_tween.kill()
+	event_label.text = text
+	event_label.visible = true
+	_announce_tween = create_tween()
+	_announce_tween.tween_interval(duration)
+	_announce_tween.tween_callback(func() -> void:
+		if is_instance_valid(event_label):
+			event_label.visible = false
+	)
 
 
 func _build_crosshair() -> void:
@@ -223,7 +288,7 @@ func _build_start_overlay() -> void:
 	content.add_child(subtitle)
 
 	var controls := Label.new()
-	controls.text = "WASD mover · Shift correr · Espaço pular · Clique atirar · R resetar pilhas"
+	controls.text = "WASD mover · Shift correr · Espaço pular · Clique atirar · T soltar objetos · R resetar"
 	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.add_theme_font_size_override("font_size", 13)
@@ -275,3 +340,11 @@ func _on_fired() -> void:
 	_crosshair.modulate = Color(1.0, 0.55, 0.15)
 	var tween := create_tween()
 	tween.tween_property(_crosshair, "modulate", Color.WHITE, 0.14)
+
+
+func _on_hit_confirmed() -> void:
+	_crosshair.modulate = Color(0.35, 1.0, 0.45)
+	_crosshair.scale = Vector2(1.35, 1.35)
+	var tween := create_tween()
+	tween.tween_property(_crosshair, "modulate", Color.WHITE, 0.16)
+	tween.parallel().tween_property(_crosshair, "scale", Vector2.ONE, 0.16)

@@ -17,7 +17,7 @@ func _enter_tree() -> void:
 	_dock.refresh()
 
 	if not JoltKitApi.is_supported():
-		push_warning("Jolt Kit: o Jolt nativo exige Godot 4.4+. Use a GDExtension godot-jolt neste projeto.")
+		push_warning("Jolt Kit: este kit requer Godot 4.7+.")
 	elif not JoltKitApi.is_active() and not JoltKitApi.is_configured():
 		_offer_activation()
 

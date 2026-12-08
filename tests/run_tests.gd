@@ -35,7 +35,6 @@ func _test_scripts_parse() -> void:
 		"res://addons/jolt_kit/ui/jolt_status_dock.gd",
 		"res://demo/input_setup.gd",
 		"res://demo/player/player.gd",
-		"res://demo/props/projectile.gd",
 		"res://demo/hud.gd",
 		"res://demo/main.gd",
 	]
@@ -45,7 +44,7 @@ func _test_scripts_parse() -> void:
 
 
 func _test_jolt_active() -> void:
-	_check(JoltKitApi.is_supported(), "versão do Godot suporta Jolt nativo (4.4+)")
+	_check(JoltKitApi.is_supported(), "versão do Godot suporta Jolt nativo (4.7+)")
 	_check(JoltKitApi.is_active(), "JoltPhysicsServer3D está carregado")
 	_check(JoltKitApi.configured_engine() == "Jolt Physics", "physics/3d/physics_engine == Jolt Physics")
 	_check(JoltKitApi.require_active(), "JoltKit.require_active() retorna true")
@@ -91,6 +90,7 @@ func _test_demo_scene() -> void:
 	if main == null:
 		return
 
+	main.drop_on_start = false
 	root.add_child(main)
 	await process_frame
 	await physics_frame
@@ -123,16 +123,51 @@ func _test_demo_scene() -> void:
 	var walked := start_position.distance_to(main.player.global_position)
 	_check(walked > 1.0, "player andou pelo input real (%.2f m)" % walked)
 
-	var projectiles_before := get_nodes_in_group("jolt_projectiles").size()
+	var velocities_before: Array[float] = []
+	for crate in main.crates:
+		velocities_before.append(crate.linear_velocity.length())
 	Input.action_press("fire")
-	for _frame in range(8):
-		await physics_frame
+	await physics_frame
+	await physics_frame
 	Input.action_release("fire")
-	var projectiles_after := get_nodes_in_group("jolt_projectiles").size()
-	_check(projectiles_after > projectiles_before, "tiro criou projétil (%d -> %d)" % [projectiles_before, projectiles_after])
+	_check(get_nodes_in_group("jolt_tracers").size() > 0, "tiro gerou tracer")
+	_check(get_nodes_in_group("jolt_impacts").size() > 0, "impacto gerou faíscas")
+	for _frame in range(6):
+		await physics_frame
+	var accelerated := 0
+	for index in range(main.crates.size()):
+		if main.crates[index].linear_velocity.length() > velocities_before[index] + 0.2:
+			accelerated += 1
+	_check(accelerated > 0, "tiro aplicou impulso físico (%d caixas aceleradas)" % accelerated)
+
+	main.drop_wave()
+	_check(get_nodes_in_group("jolt_drops").size() == 30, "onda criou 30 objetos")
+	_check(get_nodes_in_group("jolt_drops_cardboard").size() == 8, "8 caixas de papelão")
+	_check(get_nodes_in_group("jolt_drops_wood").size() == 6, "6 caixas de madeira")
+	_check(get_nodes_in_group("jolt_drops_barrel").size() == 4, "4 barris")
+	_check(get_nodes_in_group("jolt_drops_ball").size() == 12, "12 bolas")
+
+	for _frame in range(30):
+		await physics_frame
+	var falling := 0
+	for drop in get_nodes_in_group("jolt_drops"):
+		var body := drop as RigidBody3D
+		if body != null and body.linear_velocity.y < -1.0:
+			falling += 1
+	_check(falling > 0, "objetos estão caindo por gravidade (%d)" % falling)
+
+	for _frame in range(150):
+		await physics_frame
+	var below_floor := 0
+	for drop in get_nodes_in_group("jolt_drops"):
+		var body := drop as RigidBody3D
+		if body != null and body.global_position.y < -1.0:
+			below_floor += 1
+	_check(below_floor == 0, "nenhum objeto da onda atravessou o piso")
 
 	_check(main.hud.engine_label.text.contains("Jolt"), "HUD mostra status Jolt: " + main.hud.engine_label.text)
 	_check(main.hud.server_label.text.contains("JoltPhysicsServer3D"), "HUD mostra a classe do servidor Jolt")
+	_check(not main.hud.gpu_label.text.is_empty(), "HUD mostra informações da GPU")
 	_check(str(ProjectSettings.get_setting("physics/3d/physics_engine")) == "Jolt Physics", "configuração do projeto permanece Jolt")
 
 	main.queue_free()

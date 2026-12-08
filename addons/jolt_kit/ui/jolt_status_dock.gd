@@ -47,7 +47,7 @@ func refresh() -> void:
 	activate_button.disabled = not supported or active or configured == JoltKitApi.ENGINE_NAME
 	preset_button.disabled = not supported
 	if not supported:
-		activate_button.text = "Requer Godot 4.4+"
+		activate_button.text = "Requer Godot 4.7+"
 	elif active:
 		activate_button.text = "Jolt já está ativo"
 	elif configured == JoltKitApi.ENGINE_NAME:
@@ -66,7 +66,7 @@ func _build() -> void:
 	add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Jolt Physics nativo para Godot 4.4+"
+	subtitle.text = "Jolt Physics nativo para Godot 4.7+"
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.add_theme_color_override("font_color", Color(0.65, 0.72, 0.8))
 	add_child(subtitle)

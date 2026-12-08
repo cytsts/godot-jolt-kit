@@ -9,6 +9,7 @@ const KEY_ACTIONS := {
 	"jump": [KEY_SPACE],
 	"sprint": [KEY_SHIFT],
 	"reset_props": [KEY_R],
+	"drop_props": [KEY_T],
 }
 
 

@@ -1,6 +1,6 @@
 # Jolt Kit
 
-Addon para Godot 4.4+ que ativa e valida o **Jolt Physics nativo** do engine.
+Addon para Godot 4.7+ que ativa e valida o **Jolt Physics nativo** do engine.
 
 ## Instalação
 
@@ -31,5 +31,5 @@ print(JoltKit.configured_engine())
 
 ## Requisitos
 
-- Godot 4.4 ou mais novo (Jolt embutido).
-- Para Godot 4.0–4.3, use a extensão GDExtension [godot-jolt](https://github.com/godot-jolt/godot-jolt) em vez deste addon.
+- Godot 4.7 ou mais novo (Jolt embutido).
+- O kit é validado no Godot 4.7.2.

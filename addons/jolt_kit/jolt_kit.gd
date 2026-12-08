@@ -15,7 +15,7 @@ static func is_supported() -> bool:
 	var version := Engine.get_version_info()
 	var major := int(version.get("major", 0))
 	var minor := int(version.get("minor", 0))
-	return major > 4 or (major == 4 and minor >= 4)
+	return major > 4 or (major == 4 and minor >= 7)
 
 
 static func is_configured() -> bool:
@@ -29,7 +29,7 @@ static func configured_engine() -> String:
 static func engine_status() -> String:
 	if not is_supported():
 		var version := Engine.get_version_info()
-		return "Godot %s.%s — use a GDExtension godot-jolt" % [version.get("major", "?"), version.get("minor", "?")]
+		return "Godot %s.%s — requer Godot 4.7+" % [version.get("major", "?"), version.get("minor", "?")]
 	if is_active():
 		return "Jolt ativo"
 	if is_configured():
